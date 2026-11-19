@@ -1,0 +1,98 @@
+# granny-fixes
+
+Two fixes for people who still build on the **Granny 2.9** runtime (RAD Game Tools):
+
+| Folder | What it is |
+|---|---|
+| [`bitknit2/`](bitknit2/) | A standalone **BitKnit2 decoder** that lets Granny 2.9 read `.gr2` files written by the 2.11 / 2.12 exporters. |
+| [`conversion-fix/`](conversion-fix/) | A fix for a **pointer-conversion bug** in Granny 2.9 that corrupts memory when a 64-bit program loads certain 32-bit `.gr2` files. |
+
+> **This repository contains no Granny source code, headers or binaries.**
+> You need your own licensed copy of Granny. Granny is a product of RAD Game Tools (now Epic Games).
+
+---
+
+## 1. BitKnit2 decoder
+
+### The problem
+
+Granny 2.11 introduced a new section compression, **BitKnit2** (section format `4`). Granny 2.9 only knows formats `0`–`2` (none, Oodle0, Oodle1): `GrannyReadEntireFile*` fails with `Unrecognized compression type 4` and returns `NULL`.
+
+Everything else in a 2.11/2.12 file (header, section table, pointer and marshalling fixups, CRC, type tree, curve formats) is readable by Granny 2.9. BitKnit2 is the only blocking difference.
+
+### How BitKnit2 is stored in a `.gr2`
+
+- **Section data:** `DataSize` compressed bytes at `DataOffset`. One single stream starting with the 16-bit magic `0x75B1`, expanding to exactly `ExpandedDataSize` bytes.
+  - `First16Bit` / `First8Bit` still refer to the expanded data, but they do **not** split the compressed stream as they do with Oodle.
+  - This is why Granny 2.11's own `GrannyDecompressData` (three sub-streams) rejects format 4, while `GrannyDecompressDataChunk` accepts it.
+- **Fixup tables are compressed too.** At `PointerFixupArrayOffset` / `MixedMarshallingFixupArrayOffset` there is a `uint32` with the compressed length, followed by a BitKnit2 stream that expands to `Count × 12` (pointer fixups) or `Count × 16` (marshalling fixups) bytes.
+  - An empty table (`Count == 0`) may have an offset past the end of the file: ignore it.
+- **Compression flags:** `GrannyGetCompressionTypeFlags(4)` in Granny 2.11 returns `7`, i.e. fixup compression + sub-section merging + incremental decompression.
+
+### What the decoder does
+
+`granny_bitknit2_expand_file()` takes a whole `.gr2` in memory and, if it has BitKnit2 sections, writes an **equivalent file without BitKnit2**:
+- BitKnit2 sections are stored uncompressed (format 0);
+- fixup tables are decompressed;
+- data is realigned to 4 bytes;
+- `TotalSize` and the CRC are recomputed.
+
+Granny 2.9 then reads that file with its own, unmodified code. Files without BitKnit2 are left untouched.
+
+```cpp
+#include "granny.h"
+#include "granny_bitknit2.h"
+
+granny_file* ReadGr2(const void* data, size_t size)
+{
+    std::vector<uint8_t> expanded;
+    GrannyBitknit2Expansion info;
+    std::string error;
+    if (!granny_bitknit2_expand_file(static_cast<const uint8_t*>(data), size, expanded, info, error))
+        return nullptr;                                   // error explains why (e.g. BitKnit1)
+    if (info.expanded)
+        return GrannyReadEntireFileFromMemory((granny_int32x)expanded.size(), expanded.data());
+    return GrannyReadEntireFileFromMemory((granny_int32x)size, data);
+}
+```
+
+`GrannyReadEntireFileFromMemory` copies everything during the call, so the expanded buffer can be freed right after. See [`examples/read_with_granny.cpp`](examples/read_with_granny.cpp).
+
+Properties:
+- C++14, no dependencies, no exceptions, every read bounds-checked;
+- `-Wall -Wextra -Wshadow-all -Wconversion` clean;
+- unity-build safe (named namespace, no file-level `using`).
+
+### Verification
+
+Checked against the official Granny **2.11.8.0** DLL:
+- the decoder output is **byte-identical** to `GrannyBitKnitDecompress` and to `GrannyDecompressDataChunk` on 34 sections and 51 fixup tables (1,504,228 bytes);
+- the data tree read by the 2.11 DLL from the original file is identical to the one read by Granny 2.9.12 from the expanded file (17/17 files).
+
+### Limits
+
+- **BitKnit1** (format 3, Granny 2.10) is not supported: the function returns an explicit error. It was never seen in the files we tested.
+- Only little-endian files are expanded. Others are passed through unchanged, and Granny reports its own error.
+- **Writing:** Granny 2.9 cannot compress BitKnit2. A file rewritten by Granny 2.9 uses another compression (for example Oodle1).
+
+### Credits
+
+The rANS/BitKnit2 decoder is derived from **pybg3** by Mackenzie Straight (MIT).
+
+Format references:
+- [`libbg3/docs/bitknit2.txt`](https://github.com/eiz/libbg3/blob/main/docs/bitknit2.txt);
+- Fabian Giesen, *"A very brief BitKnit retrospective"* and *"Repeated match offsets in BitKnit"*.
+
+---
+
+## 2. Pointer-conversion fix (32-bit files in 64-bit programs)
+
+When a 64-bit program loads a 32-bit `.gr2`, Granny converts it at load time (`Converting pointer size from 32 to 64`). If the file contains a variant with a **type but no data** (an empty variant array, or a variant with a null object), the conversion emits one pointer fixup too few. A stale, untranslated fixup then gets applied somewhere in the converted data: crashes, or silently corrupted data.
+
+Details, how to apply the fix, and verification: [`conversion-fix/README.md`](conversion-fix/README.md).
+
+---
+
+## License
+
+MIT, see [`LICENSE`](LICENSE). The pybg3 notice is kept in `bitknit2/granny_bitknit2.cpp`.

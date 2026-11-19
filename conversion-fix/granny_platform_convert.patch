@@ -1,0 +1,30 @@
+--- a/granny_platform_convert.cpp
++++ b/granny_platform_convert.cpp
+@@ -1627,0 +1628,19 @@
++                    else
++                    {
++                        // granny-fixes: variant with a type and a null object.
++                        // The file has a fixup for the type pointer, so copy the
++                        // type and re-emit its fixup, like the non-null case.
++                        // Without it the section ends up with one fixup less than
++                        // PointerFixupArrayCount and FixupFileSectionPhase1 applies
++                        // a stale, untranslated (32-bit) fixup to the 64-bit data.
++                        temp_grn_reference CopiedTypeRef;
++                        if (!ObjectAlreadyCopied(ConversionState, ReferencedType, &CopiedTypeRef) &&
++                            !CopyType(ReferencedType, &CopiedTypeRef, ConversionState))
++                        {
++                            InvalidCodePath("VariantReferenceMember failed to copy type");
++                            return false;
++                        }
++                        temp_grn_reference PointerLocation = NewObjectReference;
++                        PointerLocation.Offset += DestObjOffset;
++                        InsertPointerFixup(PointerLocation, CopiedTypeRef, ConversionState);
++                    }
+@@ -2019,0 +2039,7 @@
++
++                    // granny-fixes: the type was copied above and the file has
++                    // its fixup; re-emit it for an empty array too, otherwise the
++                    // section ends up with one fixup less (see VariantReferenceMember).
++                    temp_grn_reference ObjTypeReference = NewObjectReference;
++                    ObjTypeReference.Offset += DestObjOffset;
++                    InsertPointerFixup(ObjTypeReference, CopiedTypeRef, ConversionState);
