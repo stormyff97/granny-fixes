@@ -1,0 +1,7 @@
+_build/
+*.o
+*.obj
+*.lib
+*.a
+*.dll
+*.gr2
