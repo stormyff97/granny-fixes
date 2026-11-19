@@ -1,0 +1,24 @@
+--- a/granny_conversions.h
++++ b/granny_conversions.h
+@@ -1,0 +2,3 @@
++// granny-fixes: lrint/llrint for the non-x86 Round* paths (see below). Included
++// before header_preamble.h so the CRT header keeps its own structure packing.
++#include <math.h>
+@@ -93 +96,4 @@
+-    return(int32(Float + 0.5f));
++    // granny-fixes: int32(Float + 0.5f) truncates toward zero, so every negative
++    // value was rounded one step toward zero (-4.6 -> -4). lrintf rounds to
++    // nearest, ties to even, exactly like fistp on the x86 path.
++    return(int32(lrintf(Float)));
+@@ -109 +115 @@
+-    return(uint32(Float + 0.5f));
++    return(uint32(llrint(Float)));   // granny-fixes: same rounding as fistp
+@@ -125 +131 @@
+-    return(int32(Float + 0.5f));
++    return(int32(lrint(Float)));     // granny-fixes: same rounding as fistp
+@@ -141 +147 @@
+-    return(uint64(Float + 0.5f));
++    return(uint64(llrint(Float)));   // granny-fixes: same rounding as fistp
+@@ -157 +163 @@
+-    return(int64(Float + 0.5f));
++    return(int64(llrint(Float)));    // granny-fixes: same rounding as fistp

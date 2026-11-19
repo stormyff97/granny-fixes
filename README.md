@@ -1,11 +1,12 @@
 # granny-fixes
 
-Two fixes for people who still build on the **Granny 2.9** runtime (RAD Game Tools):
+Fixes for people who still build on the **Granny 2.9** runtime (RAD Game Tools):
 
 | Folder | What it is |
 |---|---|
 | [`bitknit2/`](bitknit2/) | A standalone **BitKnit2 decoder** that lets Granny 2.9 read `.gr2` files written by the 2.11 / 2.12 exporters. |
 | [`conversion-fix/`](conversion-fix/) | A fix for a **pointer-conversion bug** in Granny 2.9 that corrupts memory when a 64-bit program loads certain 32-bit `.gr2` files. |
+| [`rounding-fix/`](rounding-fix/) | A fix for the **rounding of negative numbers** in 64-bit builds (x64, ARM64): compressed normals drift toward zero at every write. |
 
 > **This repository contains no Granny source code, headers or binaries.**
 > You need your own licensed copy of Granny. Granny is a product of RAD Game Tools (now Epic Games).
@@ -90,6 +91,14 @@ Format references:
 When a 64-bit program loads a 32-bit `.gr2`, Granny converts it at load time (`Converting pointer size from 32 to 64`). If the file contains a variant with a **type but no data** (an empty variant array, or a variant with a null object), the conversion emits one pointer fixup too few. A stale, untranslated fixup then gets applied somewhere in the converted data: crashes, or silently corrupted data.
 
 Details, how to apply the fix, and verification: [`conversion-fix/README.md`](conversion-fix/README.md).
+
+---
+
+## 3. Rounding fix (64-bit builds)
+
+On every non-x86 processor, Granny's `Round*` helpers use `int(x + 0.5)`, which truncates negative values toward zero (`-4.6 → -4`). The x86 path rounds to nearest. As a result, a 64-bit build that writes or converts normalized data (`BinormalInt8/16`, `NormalUInt8/16`) shifts every negative value one step toward zero at each write. The fix uses `lrint`/`llrint`, which give the same results as the x86 path.
+
+Details, patch and test: [`rounding-fix/README.md`](rounding-fix/README.md), [`examples/rounding_test.cpp`](examples/rounding_test.cpp).
 
 ---
 
