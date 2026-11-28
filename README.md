@@ -7,6 +7,7 @@ Fixes for people who still build on the **Granny 2.9** runtime (RAD Game Tools):
 | [`bitknit2/`](bitknit2/) | A standalone **BitKnit2 decoder** that lets Granny 2.9 read `.gr2` files written by the 2.11 / 2.12 exporters. |
 | [`conversion-fix/`](conversion-fix/) | A fix for a **pointer-conversion bug** in Granny 2.9 that corrupts memory when a 64-bit program loads certain 32-bit `.gr2` files. |
 | [`rounding-fix/`](rounding-fix/) | A fix for the **rounding of negative numbers** in 64-bit builds (x64, ARM64): compressed normals drift toward zero at every write. |
+| [`floor-ceiling-fix/`](floor-ceiling-fix/) | A fix for **`Floor` / `Ceiling` on exact integers** in 64-bit builds: black pixels in box-filtered image scaling, wrong root motion at loop boundaries. |
 
 > **This repository contains no Granny source code, headers or binaries.**
 > You need your own licensed copy of Granny. Granny is a product of RAD Game Tools (now Epic Games).
@@ -99,6 +100,18 @@ Details, how to apply the fix, and verification: [`conversion-fix/README.md`](co
 On every non-x86 processor, Granny's `Round*` helpers use `int(x + 0.5)`, which truncates negative values toward zero (`-4.6 → -4`). The x86 path rounds to nearest. As a result, a 64-bit build that writes or converts normalized data (`BinormalInt8/16`, `NormalUInt8/16`) shifts every negative value one step toward zero at each write. The fix uses `lrint`/`llrint`, which give the same results as the x86 path.
 
 Details, patch and test: [`rounding-fix/README.md`](rounding-fix/README.md), [`examples/rounding_test.cpp`](examples/rounding_test.cpp).
+
+---
+
+## 4. Floor / Ceiling fix (64-bit builds)
+
+On every non-x86 processor, `FloorReal32ToInt32` subtracts 1 from every negative value and `CeilingReal32ToInt32` adds 1 to every non-negative value, exact integers included (`Floor(-2.0) = -3`, `Ceiling(2.0) = 3`). The effects are:
+- `GrannyScaleImage` with the box filter produces black pixels in magnification;
+- `VariableDeltaAccumulation` root motion picks the wrong loop when the interval starts exactly on a loop boundary.
+
+The fix uses `floorf`/`ceilf` with `fistp`'s out-of-range value, and matches x87 `fistp` on all 2³² floats.
+
+Details, patch and test: [`floor-ceiling-fix/README.md`](floor-ceiling-fix/README.md), [`examples/floor_ceiling_test.cpp`](examples/floor_ceiling_test.cpp).
 
 ---
 

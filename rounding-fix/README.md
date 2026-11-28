@@ -38,7 +38,7 @@ Round trip `BinormalInt16 → Real32 → BinormalInt16`, 64-bit build:
 | -1000 | -0.0305185094 | **-999** | -1000 |
 | 5 | 0.000152592547 | 5 | 5 |
 
-Reproducing `Normalize` over the whole range, **all 32,767 negative `BinormalInt16` values** and **all 127 negative `BinormalInt8` values** come back one step closer to zero. With the fix, none do. A model read and rewritten several times drifts a little more at every pass.
+The table above was measured with `GrannyConvertVertexLayouts` on Granny 2.9.12 built from source for 64-bit. Reproducing `Normalize` over the whole range, **all 32,767 negative `BinormalInt16` values** and **all 127 negative `BinormalInt8` values** come back one step closer to zero. With the fix, none do. A model read and rewritten several times drifts a little more at every pass.
 
 Other users of `Round*`:
 - the `Real32` / `Real16` → integer member conversion;
@@ -76,10 +76,11 @@ Notes:
   - After the fix: every line `OK`.
 - Rewriting a set of existing `.gr2` files with the fixed library: files without negative compressed values to rewrite stay **byte-identical**. In our test corpus, 71 rewritten files were identical.
 
-## Related, not changed here: `FloorReal32ToInt32` / `CeilingReal32ToInt32`
+## Not verified yet
 
-Their `#else` paths are wrong on exact integers:
-- `Floor(-2.0)` gives `-3`;
-- `Ceiling(2.0)` gives `3`, and `Ceiling(0.0)` gives `1`.
+- **Official 64-bit DLLs** (2.9.x, 2.11, 2.12): they are built from the same source and should behave the same way, but this has **not been tested directly**. The bug was verified only on libraries built from the 2.9.12 source. Running [`examples/rounding_test.cpp`](../examples/rounding_test.cpp) against an official x64 DLL settles it: `WRONG` lines mean the DLL has the bug.
+- **Later versions:** we do not know whether RAD fixed this after 2.9.12.
 
-In the 2.9.12 runtime, `Floor` is used by curve sampling with `t >= 0` (asserted), where the `#else` path is already correct. `Ceiling` is effectively unused. The natural fix is `int32(floorf(Float))` / `int32(ceilf(Float))`; we leave it for a change that comes with dedicated animation tests.
+## Related: `FloorReal32ToInt32` / `CeilingReal32ToInt32`
+
+Their `#else` paths are wrong on exact integers (`Floor(-2.0) = -3`, `Ceiling(2.0) = 3`, `Ceiling(0.0) = 1`). They are used by image scaling and by `VariableDeltaAccumulation` root motion. An earlier version of this README wrongly said they were harmless. The fix is in [`../floor-ceiling-fix`](../floor-ceiling-fix/).
