@@ -1,0 +1,25 @@
+--- a/granny_conversions.h
++++ b/granny_conversions.h
+@@ -60 +60,10 @@
+-    return((Float < 0.0f) ? (int32(Float) - 1) : int32(Float));
++    // granny-fixes: the old formula subtracted 1 from every negative value,
++    // including exact integers (Floor(-2.0) gave -3). floorf is exact; out of
++    // range and NaN return the "integer indefinite" 0x80000000 like fistp,
++    // instead of an undefined float -> int conversion.
++    real32 const Floored = floorf(Float);
++    if (!(Floored >= -2147483648.0f && Floored < 2147483648.0f))
++    {
++        return(int32(0x80000000u));
++    }
++    return(int32(Floored));
+@@ -70 +79,9 @@
+-    return((Float < 0.0f) ? int32(Float) : (int32(Float) + 1));
++    // granny-fixes: the old formula added 1 to every non-negative value,
++    // including exact integers and zero (Ceiling(2.0) gave 3, Ceiling(0.0)
++    // gave 1). ceilf is exact; out of range and NaN as in Floor above.
++    real32 const Ceiled = ceilf(Float);
++    if (!(Ceiled >= -2147483648.0f && Ceiled < 2147483648.0f))
++    {
++        return(int32(0x80000000u));
++    }
++    return(int32(Ceiled));
