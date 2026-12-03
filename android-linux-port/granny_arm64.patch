@@ -1,0 +1,74 @@
+--- a/granny_processor.h
++++ b/granny_processor.h
+@@ -250,0 +251,13 @@
++// granny-fixes (arm64 port): Android arm64-v8a (AArch64, little endian,
++// 64-bit pointers). Granny 2.9 only knows Android as 32-bit ARM (ANDROID_ARM).
++// Detected from the NDK compiler (__aarch64__) or from an explicit
++// ANDROID_ARM64 define (the same convention as Granny 2.11).
++#if !defined(ANDROID_ARM) && (defined(ANDROID_ARM64) || ((defined(ANDROID) || defined(__ANDROID__)) && defined(__aarch64__)))
++#undef  PROCESSOR_ARM
++#define PROCESSOR_ARM 1
++#undef  PROCESSOR_LITTLE_ENDIAN
++#define PROCESSOR_LITTLE_ENDIAN 1
++#undef  PROCESSOR_64BIT_POINTER
++#define PROCESSOR_64BIT_POINTER 1
++#endif
++
+--- a/granny_platform.h
++++ b/granny_platform.h
+@@ -69 +69 @@
+-#if defined(ANDROID)
++#if defined(ANDROID) || defined(__ANDROID__) // granny-fixes (arm64 port): the NDK's clang defines __ANDROID__
+--- a/rrCore.h
++++ b/rrCore.h
+@@ -108 +108 @@
+-    #elif defined(ANDROID)
++    #elif defined(ANDROID) || defined(__ANDROID__)
+@@ -110,0 +111,5 @@
++      #if defined(__aarch64__) || defined(ANDROID_ARM64)
++        // granny-fixes (arm64 port): arm64-v8a has 64-bit pointers.
++        // As on x64, __RAD32__ and __RAD64__ are both defined (see the note at the top).
++        #define __RAD64__
++      #endif
+@@ -833,0 +839,6 @@
++      #elif defined(__RADARM__)
++        // granny-fixes (arm64 port): AArch64 (LP64), 32-bit int, 64-bit pointers.
++        #define RAD_U32 unsigned int
++        #define RAD_S32 signed int
++        #define RAD_UINTa unsigned long long
++        #define RAD_SINTa signed long long
+@@ -967 +978 @@
+-    #elif defined(__GCC__) || defined(ANDROID)
++    #elif defined(__GCC__) || defined(ANDROID) || defined(__ANDROID__)
+--- a/header_preamble.h
++++ b/header_preamble.h
+@@ -17 +17,5 @@
+-#if COMPILER_MSVC || defined(__x86_64__)
++// granny-fixes (arm64 port): pack to 4 bytes on AArch64 too. The public
++// granny.h already does it for everything Linux/Android (GRANNY_USES_MS_PACKING),
++// so the library and the public header must use the same layout. Without this,
++// a struct { int32; void* } is 16 bytes inside the library and 12 for its users.
++#if COMPILER_MSVC || defined(__x86_64__) || defined(__aarch64__)
+--- a/header_postfix.h
++++ b/header_postfix.h
+@@ -14 +14 @@
+-#if COMPILER_MSVC || defined(__x86_64)
++#if COMPILER_MSVC || defined(__x86_64) || defined(__aarch64__) // granny-fixes (arm64 port): see header_preamble.h
+--- a/granny_cpp_settings.h
++++ b/granny_cpp_settings.h
+@@ -25 +25 @@
+-#if (defined(COMPILER_MSVC) && COMPILER_MSVC) || defined(__x86_64__)
++#if (defined(COMPILER_MSVC) && COMPILER_MSVC) || defined(__x86_64__) || defined(__aarch64__) // granny-fixes (arm64 port): see header_preamble.h
+--- a/contain.inl
++++ b/contain.inl
+@@ -784,0 +785,3 @@
++  #elif defined(__aarch64__)
++    // granny-fixes (arm64 port): AArch64 has 64-bit pointers
++    #define CONTAINER_INTPTR long long
+--- a/winxx/win64/granny.h
++++ b/winxx/win64/granny.h
+@@ -205,0 +206,4 @@
++  #elif defined(__aarch64__) || defined(ANDROID_ARM64)
++    /* granny-fixes (arm64 port): Android arm64-v8a, 64-bit pointers */
++    #undef  GRANNY_64BIT_PTR
++    #define GRANNY_64BIT_PTR 1
