@@ -8,6 +8,10 @@ Fixes for people who still build on the **Granny 2.9** runtime (RAD Game Tools):
 | [`conversion-fix/`](conversion-fix/) | A fix for a **pointer-conversion bug** in Granny 2.9 that corrupts memory when a 64-bit program loads certain 32-bit `.gr2` files. |
 | [`rounding-fix/`](rounding-fix/) | A fix for the **rounding of negative numbers** in 64-bit builds (x64, ARM64): compressed normals drift toward zero at every write. |
 | [`floor-ceiling-fix/`](floor-ceiling-fix/) | A fix for **`Floor` / `Ceiling` on exact integers** in 64-bit builds: black pixels in box-filtered image scaling, wrong root motion at loop boundaries. |
+| [`compresscurve-tolerance-fix/`](compresscurve-tolerance-fix/) | A fix for **`CompressCurve`** returning quantized curves out of tolerance with `CurveAcheivedTolerance = true`. |
+| [`endtrackgroup-uninitialized-fix/`](endtrackgroup-uninitialized-fix/) | A fix for **`EndTrackGroup`** leaving `InitialPlacement` and `LoopTranslation` uninitialized. |
+| [`beginfileinmemory-uninitialized-fix/`](beginfileinmemory-uninitialized-fix/) | A fix for **`BeginFileInMemory`** leaving `StringDatabaseCRC` uninitialized in the file header. |
+| [`dak32fc32f-identity-padding-fix/`](dak32fc32f-identity-padding-fix/) | Fixes for **`DaK32fC32f` curves**: uninitialized `Padding` in curves loaded from 2.4 files, and an integer division by zero with the identity curve in the track group builder. |
 
 > **This repository contains no Granny source code, headers or binaries.**
 > You need your own licensed copy of Granny. Granny is a product of RAD Game Tools (now Epic Games).
@@ -112,6 +116,26 @@ On every non-x86 processor, `FloorReal32ToInt32` subtracts 1 from every negative
 The fix uses `floorf`/`ceilf` with `fistp`'s out-of-range value, and matches x87 `fistp` on all 2³² floats.
 
 Details, patch and test: [`floor-ceiling-fix/README.md`](floor-ceiling-fix/README.md), [`examples/floor_ceiling_test.cpp`](examples/floor_ceiling_test.cpp).
+
+---
+
+## 5. CompressCurve tolerance fix (curve compression)
+
+`FitBSplineToSamples` measures the error on one curve, then rebuilds the curve with knots scaled by `dT` and returns the rebuilt one without measuring it. With quantized knots (`K8u`, `K16u`) the rebuilt knots can move by a grid step, so `GrannyCompressCurve` can return a curve that misses the tolerance with `CurveAcheivedTolerance = true`. The fix measures the returned curve (sample 0 included) and returns the flag of the curve actually chosen. Only tools that compress curves are affected, not the runtime.
+
+Details, patch and test: [`compresscurve-tolerance-fix/README.md`](compresscurve-tolerance-fix/README.md), [`examples/compresscurve_tolerance_test.cpp`](examples/compresscurve_tolerance_test.cpp).
+
+---
+
+## 6. Uninitialized fields and a division by zero in the builders
+
+Programs that build or write Granny data (exporters, converters, editors) can hit three omissions and one crash:
+- `GrannyEndTrackGroup` leaves `InitialPlacement` and `LoopTranslation` uninitialized ([`endtrackgroup-uninitialized-fix/`](endtrackgroup-uninitialized-fix/));
+- `GrannyBeginFileInMemory` leaves `StringDatabaseCRC` uninitialized, and it ends up in the file header ([`beginfileinmemory-uninitialized-fix/`](beginfileinmemory-uninitialized-fix/));
+- `CurveMakeStaticDaK32fC32f` does not write `Padding`, so curves loaded from Granny 2.4 files carry random bytes ([`dak32fc32f-identity-padding-fix/`](dak32fc32f-identity-padding-fix/));
+- a `DaK32fC32f` identity curve given to the track group builder causes an integer division by zero ([`dak32fc32f-identity-padding-fix/`](dak32fc32f-identity-padding-fix/)).
+
+Each is a one- or two-line fix. Test: [`examples/file_builder_curve_test.cpp`](examples/file_builder_curve_test.cpp).
 
 ---
 
