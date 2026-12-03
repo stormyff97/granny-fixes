@@ -12,6 +12,7 @@ Fixes for people who still build on the **Granny 2.9** runtime (RAD Game Tools):
 | [`endtrackgroup-uninitialized-fix/`](endtrackgroup-uninitialized-fix/) | A fix for **`EndTrackGroup`** leaving `InitialPlacement` and `LoopTranslation` uninitialized. |
 | [`beginfileinmemory-uninitialized-fix/`](beginfileinmemory-uninitialized-fix/) | A fix for **`BeginFileInMemory`** leaving `StringDatabaseCRC` uninitialized in the file header. |
 | [`dak32fc32f-identity-padding-fix/`](dak32fc32f-identity-padding-fix/) | Fixes for **`DaK32fC32f` curves**: uninitialized `Padding` in curves loaded from 2.4 files, and an integer division by zero with the identity curve in the track group builder. |
+| [`android-linux-port/`](android-linux-port/) | Everything needed to **build Granny 2.9.12 from source** for **Android arm64-v8a**, **Linux x86-64** and **Win64**: patches, a POSIX platform layer, CMake and build scripts. |
 
 > **This repository contains no Granny source code, headers or binaries.**
 > You need your own licensed copy of Granny. Granny is a product of RAD Game Tools (now Epic Games).
@@ -136,6 +137,20 @@ Programs that build or write Granny data (exporters, converters, editors) can hi
 - a `DaK32fC32f` identity curve given to the track group builder causes an integer division by zero ([`dak32fc32f-identity-padding-fix/`](dak32fc32f-identity-padding-fix/)).
 
 Each is a one- or two-line fix. Test: [`examples/file_builder_curve_test.cpp`](examples/file_builder_curve_test.cpp).
+
+---
+
+## 7. Android arm64, Linux x86-64 and Win64 builds
+
+Granny 2.9 supports Android only as 32-bit ARM and its source package has no Android/Linux platform layer. [`android-linux-port/`](android-linux-port/) adds:
+- `granny_arm64.patch`: AArch64 detection, 64-bit pointers, and the 4-byte structure packing that the library's internal headers otherwise apply only on x86-64 (without it, library and public header disagree on structure layouts);
+- `granny_msvc.patch`: two changes for recent MSVC and Windows SDKs;
+- a POSIX platform layer (file reader, clock, thread yield, atomics) for Android and Linux;
+- one `CMakeLists.txt` and build scripts for Win64, Android (Windows or Linux/macOS host) and Linux.
+
+The Linux build is also the quickest way to run the programs in [`examples/`](examples/).
+
+Details: [`android-linux-port/README.md`](android-linux-port/README.md).
 
 ---
 

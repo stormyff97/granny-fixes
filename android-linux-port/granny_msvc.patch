@@ -1,0 +1,15 @@
+--- a/winxx/winxx_granny_windows.h
++++ b/winxx/winxx_granny_windows.h
+@@ -37,0 +38,5 @@
++// granny-fixes: header_preamble.h sets #pragma pack(4). The Windows headers need
++// the default packing (8), and recent SDKs check it with a static_assert in
++// winnt.h: restore it for this include only (instead of defining
++// WINDOWS_IGNORE_PACKING_MISMATCH, which hides the mismatch).
++#pragma pack(push, 8)
+@@ -38,0 +44 @@
++#pragma pack(pop)
+--- a/winxx/winxx_granny_windows.cpp
++++ b/winxx/winxx_granny_windows.cpp
+@@ -63 +63 @@
+-            MessageBuffer = "unknown windows error";
++            MessageBuffer = (LPVOID)"unknown windows error"; // granny-fixes: explicit cast, conforming compilers reject the implicit conversion
