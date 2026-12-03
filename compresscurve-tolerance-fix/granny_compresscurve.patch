@@ -1,0 +1,51 @@
+--- a/granny_bspline_solver.cpp
++++ b/granny_bspline_solver.cpp
+@@ -985,0 +986,31 @@
++    // granny-fixes: the curve rebuilt above is not the curve whose error was
++    // measured. Its knots are scaled by dT and quantized again with a different
++    // (truncated) knot scale, so they can move by a grid step and the curve can
++    // miss the tolerance at the sample times while *AchievedTolerance still says
++    // true. Measure the returned curve at the real sample times, sample 0
++    // included (GetSquaredErrorOverCurve starts from sample 1), with the same
++    // metric and threshold as AddKnotIfAboveError.
++    if (*AchievedTolerance && ResultCurve && SampleCount > 1)
++    {
++        real32 const Duration = dT * (real32)(SampleCount - 1);
++        bspline_error FinalError;
++        GetSquaredErrorOverCurve(SolverFlags, Degree, Dimension, Duration,
++                                 ResultCurve, SampleCount, Samples, GlobalZero16,
++                                 &FinalError);
++        real32 MaximumSquaredError = FinalError.MaximumSquaredError;
++        real32 const SampleZeroError = GetSquaredError(SolverFlags, Degree, Dimension, Duration,
++                                                       ResultCurve, GlobalZero16,
++                                                       CurveFindKnot(*ResultCurve, 0.0f), 0.0f,
++                                                       Samples, 0);
++        if (SampleZeroError > MaximumSquaredError)
++        {
++            MaximumSquaredError = SampleZeroError;
++        }
++        if (MaximumSquaredError > Square(ErrorThreshold))
++        {
++            // Same convention as the other "missed tolerance" exits above.
++            *AchievedTolerance = false;
++            *CurveSizeInBytes = -1;
++        }
++    }
++
+--- a/granny_compress_curve.cpp
++++ b/granny_compress_curve.cpp
+@@ -292,0 +293,4 @@
++    // granny-fixes: the flag returned to the caller must describe the curve that
++    // is returned, not always the DaK32fC32f one built first.
++    bool ResultAchievedTolerance = AchievedTolerance;
++
+@@ -315,0 +320,4 @@
++        // granny-fixes: remember whether this curve really met the tolerance,
++        // before AllowReductionOnMissedTolerance may accept it anyway.
++        bool const PotentialCurveAchievedTolerance = ThisCurveAchievedTolerance;
++
+@@ -367,0 +376 @@
++            ResultAchievedTolerance = PotentialCurveAchievedTolerance;  // granny-fixes
+@@ -383 +392 @@
+-        *CurveAcheivedTolerance = AchievedTolerance;
++        *CurveAcheivedTolerance = ResultAchievedTolerance;  // granny-fixes: was AchievedTolerance

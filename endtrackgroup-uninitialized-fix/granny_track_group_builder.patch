@@ -1,0 +1,11 @@
+--- a/granny_track_group_builder.cpp
++++ b/granny_track_group_builder.cpp
+@@ -378,0 +379,8 @@
++            // granny-fixes: InitialPlacement and LoopTranslation were never written
++            // here, and the memory (AllocateSize, aggregate placement without
++            // ZeroFill) is not cleared, so they kept whatever was on the heap and
++            // ended up in any file written from this track group. Zero them, as
++            // EndTrackGroupToArena (the exporter's path) does with ZeroStructure.
++            ZeroStructure(TrackGroup->InitialPlacement);
++            ZeroArray(3, TrackGroup->LoopTranslation);
++

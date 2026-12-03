@@ -1,0 +1,11 @@
+--- a/granny_curve.cpp
++++ b/granny_curve.cpp
+@@ -1348,0 +1349 @@
++    CurveData->Padding = 0;  // granny-fixes: was left uninitialized (2.4 old_curve conversion memory is not cleared)
+@@ -2476 +2477,5 @@
+-#define FIND_DIMENSION (CurveData.ControlCount / CurveData.KnotCount)
++// granny-fixes: guard the division. A DaK32fC32f with no knots is the identity
++// curve (CurveIsIdentity), and PushCurve asks its dimension with
++// CurveGetDimensionUnchecked: 0 / 0 was an integer division by zero. 0 is the
++// dimension CurveGetDimension reports for curves without knots.
++#define FIND_DIMENSION (CurveData.KnotCount != 0 ? CurveData.ControlCount / CurveData.KnotCount : 0)

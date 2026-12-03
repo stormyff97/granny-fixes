@@ -1,0 +1,4 @@
+--- a/granny_file_builder.cpp
++++ b/granny_file_builder.cpp
+@@ -1047,0 +1048 @@
++        Builder->StringDatabaseCRC = 0;  // granny-fixes: was left uninitialized (BeginFile clears it)
