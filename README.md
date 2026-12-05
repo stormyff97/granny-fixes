@@ -13,6 +13,7 @@ Fixes for people who still build on the **Granny 2.9** runtime (RAD Game Tools):
 | [`beginfileinmemory-uninitialized-fix/`](beginfileinmemory-uninitialized-fix/) | A fix for **`BeginFileInMemory`** leaving `StringDatabaseCRC` uninitialized in the file header. |
 | [`dak32fc32f-identity-padding-fix/`](dak32fc32f-identity-padding-fix/) | Fixes for **`DaK32fC32f` curves**: uninitialized `Padding` in curves loaded from 2.4 files, and an integer division by zero with the identity curve in the track group builder. |
 | [`android-linux-port/`](android-linux-port/) | Everything needed to **build Granny 2.9.12 from source** for **Android arm64-v8a**, **Linux x86-64** and **Win64**: patches, a POSIX platform layer, CMake and build scripts. |
+| [`localposefromworldpose-firstbone-fix/`](localposefromworldpose-firstbone-fix/) | A fix for **`LocalPoseFromWorldPose`** and **`LocalPoseFromWorldPoseNoScale`** overwriting bones `0 .. FirstBone - 1` when called with `FirstBone > 0`. |
 
 > **This repository contains no Granny source code, headers or binaries.**
 > You need your own licensed copy of Granny. Granny is a product of RAD Game Tools (now Epic Games).
@@ -151,6 +152,14 @@ Granny 2.9 supports Android only as 32-bit ARM and its source package has no And
 The Linux build is also the quickest way to run the programs in [`examples/`](examples/).
 
 Details: [`android-linux-port/README.md`](android-linux-port/README.md).
+
+---
+
+## 8. LocalPoseFromWorldPose with FirstBone > 0 (pose range)
+
+`GrannyLocalPoseFromWorldPose` and `GrannyLocalPoseFromWorldPoseNoScale` take a bone range `[FirstBone, FirstBone + BoneCount)`, but their loop runs down to bone 0 instead of stopping at `FirstBone`. With `FirstBone > 0`, the local transforms of bones `0 .. FirstBone - 1` are recomputed from the world pose and overwritten. The requested bones are correct and nothing is written out of bounds; calls with `FirstBone = 0` are not affected. The fix stops both loops at `FirstBone`, and full calls give the same bytes as before.
+
+Details, patch and test: [`localposefromworldpose-firstbone-fix/README.md`](localposefromworldpose-firstbone-fix/README.md), [`examples/local_pose_first_bone_test.cpp`](examples/local_pose_first_bone_test.cpp).
 
 ---
 
