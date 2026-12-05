@@ -1,0 +1,10 @@
+--- a/granny_local_pose.cpp
++++ b/granny_local_pose.cpp
+@@ -817 +817,2 @@
+-    {for(int32x BoneIdx = FirstBone + BoneCount - 1; BoneIdx >= 0; --BoneIdx)
++    // granny-fixes: stop at FirstBone; the original loop ran down to bone 0 and overwrote bones outside [FirstBone, FirstBone + BoneCount).
++    {for(int32x BoneIdx = FirstBone + BoneCount - 1; BoneIdx >= FirstBone; --BoneIdx)
+@@ -875 +876,2 @@
+-    {for(int32x BoneIdx = FirstBone + BoneCount - 1; BoneIdx >= 0; --BoneIdx)
++    // granny-fixes: stop at FirstBone; the original loop ran down to bone 0 and overwrote bones outside [FirstBone, FirstBone + BoneCount).
++    {for(int32x BoneIdx = FirstBone + BoneCount - 1; BoneIdx >= FirstBone; --BoneIdx)
